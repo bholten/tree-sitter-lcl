@@ -10,10 +10,6 @@
 export default grammar({
   name: "lcl",
 
-  externals: $ => [
-    $._braced_content,  // balanced content between { }
-  ],
-
   extras: $ => [
     /[ \t]+/,           // horizontal whitespace only (newlines are significant)
     $.comment,
@@ -86,21 +82,25 @@ export default grammar({
       /[^\s\[\]\{\}\(\)";$@\n]+/,
     )),
 
-    // { ... } : literal block (no substitution)
-    // Uses external scanner to handle nested braces
-    braced_block: $ => seq('{', optional($._braced_content), '}'),
+    // { ... } : block containing commands (proc bodies, if bodies, etc.)
+    braced_block: $ => seq(
+      '{',
+      repeat($._statement),
+      optional($.command),
+      '}',
+    ),
 
     // " ... " : string with possible escapes
     // v1: opaque - no internal $var or [...] parsing
     quoted_string: _ => token(seq('"', repeat(choice(/\\./, /[^"\\]+/)), '"')),
 
-    // (...) list literal
-    list_literal: $ => seq('(', repeat($._word), ')'),
+    // (...) list literal - newlines are whitespace inside
+    list_literal: $ => seq('(', repeat(choice($._word, /\n/)), ')'),
 
-    // #{ ... } dict literal
-    dict_literal: $ => seq('#{', repeat($._word), '}'),
+    // #{ ... } dict literal - newlines are whitespace inside
+    dict_literal: $ => seq('#{', repeat(choice($._word, /\n/)), '}'),
 
-    // [ ... ] subcommand
-    subcommand: $ => seq('[', repeat($._word), ']'),
+    // [ ... ] subcommand - newlines are whitespace inside
+    subcommand: $ => seq('[', repeat(choice($._word, /\n/)), ']'),
   }
 });

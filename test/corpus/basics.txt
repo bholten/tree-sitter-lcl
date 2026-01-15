@@ -76,7 +76,10 @@ let x {hello world}
   (command
     name: (bare_word)
     arg: (bare_word)
-    arg: (braced_block)))
+    arg: (braced_block
+      (command
+        name: (bare_word)
+        arg: (bare_word)))))
 
 ================================================================================
 Nested braces
@@ -90,8 +93,16 @@ proc foo {x} { if $x { yes } }
   (command
     name: (bare_word)
     arg: (bare_word)
-    arg: (braced_block)
-    arg: (braced_block)))
+    arg: (braced_block
+      (command
+        name: (bare_word)))
+    arg: (braced_block
+      (command
+        name: (bare_word)
+        arg: (variable)
+        arg: (braced_block
+          (command
+            name: (bare_word)))))))
 
 ================================================================================
 Quoted string
@@ -153,7 +164,9 @@ Test::suite "name" {body}
   (command
     name: (bare_word)
     arg: (quoted_string)
-    arg: (braced_block)))
+    arg: (braced_block
+      (command
+        name: (bare_word)))))
 
 ================================================================================
 Namespaced variable

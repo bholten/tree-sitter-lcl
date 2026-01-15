@@ -2,7 +2,17 @@
   {
     "type": "braced_block",
     "named": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "command",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "command",
