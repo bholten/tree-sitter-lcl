@@ -1,0 +1,43 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "lcl",
+      "camelcase": "Lcl",
+      "title": "Lexical Command Language",
+      "scope": "source.lcl",
+      "file-types": [
+        "lcl"
+      ],
+      "injection-regex": "^lcl$",
+      "class-name": "TreeSitterLcl",
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Lexical Command Language (Lcl) is an embeddable Tcl-like extension language with lexical scoping.",
+    "authors": [
+      {
+        "name": "Brennan Holten",
+        "email": "bholten@protonmail.ch",
+        "url": ""
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/mazzilabs/lcl",
+      "funding": ""
+    }
+  },
+  "bindings": {
+    "c": true,
+    "go": true,
+    "java": false,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": true,
+    "zig": false
+  }
+}
