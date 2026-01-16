@@ -28,6 +28,7 @@
 ;;; Code:
 
 (require 'treesit)
+(require 'elec-pair)
 
 (defgroup lcl nil
   "Support for Lcl (Lexical Command Language)."
@@ -37,6 +38,11 @@
   "Number of spaces for each indentation level in `lcl-ts-mode'."
   :type 'integer
   :safe 'integerp
+  :group 'lcl)
+
+(defcustom lcl-ts-mode-electric-pairs t
+  "If non-nil, enable automatic pairing of brackets in `lcl-ts-mode'."
+  :type 'boolean
   :group 'lcl)
 
 ;; Font-lock feature levels:
@@ -109,25 +115,74 @@
 
 (defvar lcl-ts-mode--indent-rules
   `((lcl
-     ;; Indent inside braced blocks
-     ((parent-is "braced_block") parent-bol ,lcl-ts-mode-indent-offset)
-     ;; Indent inside subcommands (multiline)
-     ((parent-is "subcommand") parent-bol ,lcl-ts-mode-indent-offset)
-     ;; Indent inside list literals
-     ((parent-is "list_literal") parent-bol ,lcl-ts-mode-indent-offset)
-     ;; Indent inside dict literals
-     ((parent-is "dict_literal") parent-bol ,lcl-ts-mode-indent-offset)
-     ;; Closing braces align with parent
+     ;; Closing delimiters align with the line that opened them
      ((node-is "}") parent-bol 0)
      ((node-is "]") parent-bol 0)
      ((node-is ")") parent-bol 0)
-     ;; Default: no indent
+
+     ;; Inside braced blocks: indent from parent
+     ((parent-is "braced_block") parent-bol ,lcl-ts-mode-indent-offset)
+
+     ;; Inside subcommands (multiline [...])
+     ((parent-is "subcommand") parent-bol ,lcl-ts-mode-indent-offset)
+
+     ;; Inside list literals (multiline (...))
+     ((parent-is "list_literal") parent-bol ,lcl-ts-mode-indent-offset)
+
+     ;; Inside dict literals (multiline #{...})
+     ((parent-is "dict_literal") parent-bol ,lcl-ts-mode-indent-offset)
+
+     ;; Commands at top level or continuation
+     ((parent-is "source_file") column-0 0)
+
+     ;; Default: preserve current indentation
      (no-node parent-bol 0)))
   "Tree-sitter indentation rules for Lcl.")
+
+;; Electric pair configuration for Lcl
+(defvar lcl-ts-mode--electric-pairs
+  '((?{ . ?})
+    (?\[ . ?\])
+    (?\( . ?\))
+    (?\" . ?\"))
+  "Electric pairs for `lcl-ts-mode'.")
+
+(defun lcl-ts-mode--electric-pair-inhibit (char)
+  "Return non-nil if electric pair should be inhibited for CHAR.
+Inhibits pairing inside comments and strings."
+  (or (nth 3 (syntax-ppss))   ; inside string
+      (nth 4 (syntax-ppss)))) ; inside comment
+
+(defun lcl-ts-mode--post-self-insert ()
+  "Handle special insertions after self-insert.
+When inserting newline after {, auto-indent and position cursor."
+  (when (and (eq last-command-event ?\n)
+             (save-excursion
+               (forward-line -1)
+               (looking-at-p ".*{[ \t]*$")))
+    ;; We just pressed enter after a {
+    ;; If the next char is }, add a blank line between
+    (when (looking-at-p "[ \t]*}")
+      (save-excursion
+        (newline)
+        (indent-according-to-mode)))
+    (indent-according-to-mode)))
+
+(defvar lcl-ts-mode-map
+  (let ((map (make-sparse-keymap)))
+    ;; Add any Lcl-specific keybindings here
+    map)
+  "Keymap for `lcl-ts-mode'.")
 
 ;;;###autoload
 (define-derived-mode lcl-ts-mode prog-mode "Lcl"
   "Major mode for editing Lcl files, powered by tree-sitter.
+
+Features:
+- Syntax highlighting via tree-sitter
+- Smart indentation for blocks and multiline constructs
+- Electric pairing of brackets and braces
+- Comment support (;; style)
 
 \\{lcl-ts-mode-map}"
   :group 'lcl
@@ -153,9 +208,38 @@
 
   ;; Indentation
   (setq-local treesit-simple-indent-rules lcl-ts-mode--indent-rules)
+  (setq-local indent-tabs-mode nil)  ; Use spaces, not tabs
+  (setq-local tab-width lcl-ts-mode-indent-offset)
 
-  ;; Navigation (for imenu, etc.)
-  (setq-local treesit-defun-type-regexp "command")
+  ;; Electric features
+  (when lcl-ts-mode-electric-pairs
+    (setq-local electric-pair-pairs lcl-ts-mode--electric-pairs)
+    (setq-local electric-pair-text-pairs lcl-ts-mode--electric-pairs)
+    (setq-local electric-pair-inhibit-predicate #'lcl-ts-mode--electric-pair-inhibit)
+    (electric-pair-local-mode 1))
+
+  ;; Electric indent
+  (setq-local electric-indent-chars
+              (append '(?\n ?\} ?\] ?\)) electric-indent-chars))
+
+  ;; Post-insert hook for smart newline handling
+  (add-hook 'post-self-insert-hook #'lcl-ts-mode--post-self-insert nil t)
+
+  ;; Navigation - recognize proc definitions for imenu
+  (setq-local treesit-defun-type-regexp
+              (rx (or "command")))
+
+  ;; Simple imenu support for proc definitions
+  (setq-local treesit-simple-imenu-settings
+              '(("Proc" "\\`command\\'" nil
+                 (lambda (node)
+                   (let ((name-node (treesit-node-child-by-field-name node "name")))
+                     (when (and name-node
+                                (string= (treesit-node-text name-node) "proc"))
+                       ;; Return the second child (proc name)
+                       (let ((proc-name (treesit-node-child node 1)))
+                         (when proc-name
+                           (treesit-node-text proc-name)))))))))
 
   ;; Enable tree-sitter features
   (treesit-major-mode-setup))
