@@ -147,11 +147,20 @@
     (?\" . ?\"))
   "Electric pairs for `lcl-ts-mode'.")
 
+(defvar lcl-ts-mode--electric-text-pairs
+  '((?{ . ?})
+    (?\[ . ?\])
+    (?\( . ?\)))
+  "Electric pairs for use inside strings and comments in `lcl-ts-mode'.
+Does not include quotes, as auto-pairing quotes inside strings is usually unwanted.")
+
 (defun lcl-ts-mode--electric-pair-inhibit (char)
   "Return non-nil if electric pair should be inhibited for CHAR.
-Inhibits pairing inside comments and strings."
-  (or (nth 3 (syntax-ppss))   ; inside string
-      (nth 4 (syntax-ppss)))) ; inside comment
+Inhibits pairing inside comments and strings, but allows string
+delimiters to pair normally."
+  (and (not (eq char ?\"))  ; Always allow quote pairing
+       (or (nth 3 (syntax-ppss))   ; inside string
+           (nth 4 (syntax-ppss))))) ; inside comment
 
 (defun lcl-ts-mode--post-self-insert ()
   "Handle special insertions after self-insert.
@@ -214,7 +223,7 @@ Features:
   ;; Electric features
   (when lcl-ts-mode-electric-pairs
     (setq-local electric-pair-pairs lcl-ts-mode--electric-pairs)
-    (setq-local electric-pair-text-pairs lcl-ts-mode--electric-pairs)
+    (setq-local electric-pair-text-pairs lcl-ts-mode--electric-text-pairs)
     (setq-local electric-pair-inhibit-predicate #'lcl-ts-mode--electric-pair-inhibit)
     (electric-pair-local-mode 1))
 
