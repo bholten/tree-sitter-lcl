@@ -64,7 +64,7 @@
    :language 'lcl
    :feature 'keyword
    '(((bare_word) @font-lock-keyword-face
-      (:match "^\\(proc\\|lambda\\|return\\|let\\|var\\|set!\\|if\\|else\\|cond\\|case\\|while\\|for\\|foreach\\|break\\|continue\\|namespace\\|load\\|eval\\|subst\\|quasiquote\\|catch\\|error\\)$"
+      (:match "^\\(proc\\|macro\\|lambda\\|return\\|let\\|var\\|set!\\|if\\|else\\|cond\\|case\\|while\\|for\\|foreach\\|break\\|continue\\|namespace\\|load\\|eval\\|subst\\|quasiquote\\|catch\\|error\\)$"
               @font-lock-keyword-face)))
 
    :language 'lcl
@@ -240,12 +240,12 @@ Features:
 
   ;; Simple imenu support for proc definitions
   (setq-local treesit-simple-imenu-settings
-              '(("Proc" "\\`command\\'" nil
+              '(("Proc/Macro" "\\`command\\'" nil
                  (lambda (node)
                    (let ((name-node (treesit-node-child-by-field-name node "name")))
                      (when (and name-node
-                                (string= (treesit-node-text name-node) "proc"))
-                       ;; Return the second child (proc name)
+                                (member (treesit-node-text name-node) '("proc" "macro")))
+                       ;; Return the second child (proc/macro name)
                        (let ((proc-name (treesit-node-child node 1)))
                          (when proc-name
                            (treesit-node-text proc-name)))))))))

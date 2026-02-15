@@ -62,7 +62,7 @@
 ; Keywords (anywhere) - MUST BE LAST to override function
 ((bare_word) @keyword
  (#any-of? @keyword
-   "proc" "lambda" "return"
+   "proc" "macro" "lambda" "return"
    "let" "var" "set!"
    "if" "else" "cond" "case"
    "while" "for" "foreach" "break" "continue"
