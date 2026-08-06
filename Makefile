@@ -1,5 +1,5 @@
 LANGUAGE_NAME := tree-sitter-lcl
-HOMEPAGE_URL := https://github.com/mazzilabs/lcl
+HOMEPAGE_URL := https://github.com/bholten/lcl
 VERSION := 0.1.0
 
 # repository

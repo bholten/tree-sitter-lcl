@@ -48,7 +48,7 @@
 ;; Font-lock feature levels:
 ;; Level 1: comments, strings
 ;; Level 2: keywords, builtins
-;; Level 3: functions, variables
+;; Level 3: definitions, functions, variables
 ;; Level 4: operators, numbers, brackets
 
 (defvar lcl-ts-mode--font-lock-rules
@@ -61,6 +61,41 @@
    :feature 'string
    '((quoted_string) @font-lock-string-face)
 
+   ;; NOTE: with the default :override nil, EARLIER rules win in Emacs
+   ;; (the reverse of highlights.scm's convention), so definitions come
+   ;; first and the generic function rule comes last.
+
+   ;; proc/macro/lambda: defined name and parameters.  The @_def/@_lambda
+   ;; helper captures are not faces, so Emacs ignores them; they only feed
+   ;; the :match/:equal predicates.
+   :language 'lcl
+   :feature 'definition
+   '(((command
+       name: (bare_word) @_def
+       :anchor
+       arg: (bare_word) @font-lock-function-name-face)
+      (:match "^\\(proc\\|macro\\)$" @_def))
+     ((command
+       name: (bare_word) @_def
+       :anchor
+       arg: (bare_word)
+       :anchor
+       arg: (braced_block
+             (command (bare_word) @font-lock-variable-name-face)))
+      (:match "^\\(proc\\|macro\\)$" @_def))
+     ((command
+       name: (bare_word) @_lambda
+       :anchor
+       arg: (braced_block
+             (command (bare_word) @font-lock-variable-name-face)))
+      (:equal "lambda" @_lambda))
+     ((subcommand
+       (bare_word) @_lambda
+       :anchor
+       (braced_block
+        (command (bare_word) @font-lock-variable-name-face)))
+      (:equal "lambda" @_lambda)))
+
    :language 'lcl
    :feature 'keyword
    '(((bare_word) @font-lock-keyword-face
@@ -72,18 +107,6 @@
    '(((bare_word) @font-lock-builtin-face
       (:match "^\\(puts\\|print\\|list\\|dict\\|len\\|get\\|put\\|del\\|has\\?\\|ref\\|cell\\?\\|same\\?\\|same-binding\\?\\|int\\|float\\|int\\?\\|float\\?\\|string\\?\\|list\\?\\|dict\\?\\|proc\\?\\|apply\\|arity\\)$"
               @font-lock-builtin-face)))
-
-   :language 'lcl
-   :feature 'function
-   '((command name: (bare_word) @font-lock-function-call-face)
-     ;; Namespace-qualified functions like Test::suite
-     ((bare_word) @font-lock-function-call-face
-      (:match "^[A-Z][A-Za-z0-9_]*::" @font-lock-function-call-face)))
-
-   :language 'lcl
-   :feature 'variable
-   '((variable) @font-lock-variable-use-face
-     (expansion) @font-lock-variable-use-face)
 
    :language 'lcl
    :feature 'number
@@ -100,6 +123,20 @@
    :feature 'constant
    '(((bare_word) @font-lock-constant-face
       (:match "^\\(true\\|false\\)$" @font-lock-constant-face)))
+
+   :language 'lcl
+   :feature 'function
+   '((command name: (bare_word) @font-lock-function-call-face)
+     ;; First word inside [...] is a command name too
+     (subcommand :anchor (bare_word) @font-lock-function-call-face)
+     ;; Namespace-qualified functions like Test::suite
+     ((bare_word) @font-lock-function-call-face
+      (:match "^[A-Z][A-Za-z0-9_]*::" @font-lock-function-call-face)))
+
+   :language 'lcl
+   :feature 'variable
+   '((variable) @font-lock-variable-use-face
+     (expansion) @font-lock-variable-use-face)
 
    :language 'lcl
    :feature 'bracket
@@ -152,7 +189,8 @@
     (?\[ . ?\])
     (?\( . ?\)))
   "Electric pairs for use inside strings and comments in `lcl-ts-mode'.
-Does not include quotes, as auto-pairing quotes inside strings is usually unwanted.")
+Does not include quotes, as auto-pairing quotes inside strings is
+usually unwanted.")
 
 (defun lcl-ts-mode--electric-pair-inhibit (char)
   "Return non-nil if electric pair should be inhibited for CHAR.
@@ -183,6 +221,30 @@ When inserting newline after {, auto-indent and position cursor."
     map)
   "Keymap for `lcl-ts-mode'.")
 
+(defvar lcl-ts-mode-syntax-table
+  (let ((table (make-syntax-table)))
+    ;; ;; starts a comment (two-char sequence), newline ends it.
+    ;; A single ; keeps punctuation syntax (it is a command terminator).
+    (modify-syntax-entry ?\; ". 12" table)
+    (modify-syntax-entry ?\n ">" table)
+    ;; Identifier extras: predicates (empty?), mutators (set!),
+    ;; kebab-case (same-binding?), namespace paths (a::b)
+    (modify-syntax-entry ?\? "_" table)
+    (modify-syntax-entry ?! "_" table)
+    (modify-syntax-entry ?- "_" table)
+    (modify-syntax-entry ?: "_" table)
+    table)
+  "Syntax table for `lcl-ts-mode'.
+Picked up by `define-derived-mode'; makes `syntax-ppss' (and thus
+comment/string detection, M-;, electric-pair inhibition) understand
+Lcl's ;; comments.")
+
+(defun lcl-ts-mode--defun-p (node)
+  "Return non-nil if NODE is a command defining a proc or macro."
+  (let ((name (treesit-node-child-by-field-name node "name")))
+    (and name
+         (member (treesit-node-text name t) '("proc" "macro")))))
+
 ;;;###autoload
 (define-derived-mode lcl-ts-mode prog-mode "Lcl"
   "Major mode for editing Lcl files, powered by tree-sitter.
@@ -212,7 +274,7 @@ Features:
   (setq-local treesit-font-lock-feature-list
               '((comment string)           ; Level 1
                 (keyword builtin)          ; Level 2
-                (function variable)        ; Level 3
+                (definition function variable) ; Level 3
                 (number operator constant bracket))) ; Level 4
 
   ;; Indentation
@@ -234,9 +296,9 @@ Features:
   ;; Post-insert hook for smart newline handling
   (add-hook 'post-self-insert-hook #'lcl-ts-mode--post-self-insert nil t)
 
-  ;; Navigation - recognize proc definitions for imenu
+  ;; Navigation - only proc/macro definitions count as defuns
   (setq-local treesit-defun-type-regexp
-              (rx (or "command")))
+              (cons (rx bos "command" eos) #'lcl-ts-mode--defun-p))
 
   ;; Simple imenu support for proc definitions
   (setq-local treesit-simple-imenu-settings
