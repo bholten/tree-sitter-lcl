@@ -1,0 +1,21 @@
+proc greet {name} {
+;; <- keyword
+;;          ^ variable.parameter
+    return "Hello, $name!"
+    ;; <- keyword
+}
+
+proc noargs {} { puts hi }
+;;   ^ function
+
+macro twice {body} { puts $body }
+;; <- keyword
+;;           ^ variable.parameter
+
+let inc [lambda {x} {+ $x 1}]
+;;       ^ keyword
+;;               ^ variable.parameter
+
+puts [greet "World"]
+;; <- function.builtin
+;;     ^ function

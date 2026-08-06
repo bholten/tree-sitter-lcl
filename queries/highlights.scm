@@ -29,6 +29,9 @@
 (command
   name: (bare_word) @function)
 
+; First word inside [...] is a command name too
+(subcommand . (bare_word) @function)
+
 ; === SPECIFIC MATCHES (more specific, override earlier) ===
 
 ; Numbers (anywhere)
@@ -59,7 +62,7 @@
    "int" "float" "int?" "float?" "string?" "list?" "dict?" "proc?"
    "apply" "arity"))
 
-; Keywords (anywhere) - MUST BE LAST to override function
+; Keywords (anywhere) - must come after the function queries to override them
 ((bare_word) @keyword
  (#any-of? @keyword
    "proc" "macro" "lambda" "return"
@@ -69,3 +72,39 @@
    "namespace" "load"
    "eval" "subst" "quasiquote"
    "catch" "error"))
+
+; proc/macro: the defined name is a function
+(command
+  name: (bare_word) @keyword
+  (#any-of? @keyword "proc" "macro")
+  .
+  arg: (bare_word) @function)
+
+; proc/macro: words in the params block are parameters, not commands
+(command
+  name: (bare_word) @keyword
+  (#any-of? @keyword "proc" "macro")
+  .
+  arg: (bare_word)
+  .
+  arg: (braced_block
+    (command
+      (bare_word) @variable.parameter)))
+
+; lambda as a command: lambda {params} {body}
+(command
+  name: (bare_word) @keyword
+  (#eq? @keyword "lambda")
+  .
+  arg: (braced_block
+    (command
+      (bare_word) @variable.parameter)))
+
+; lambda inside a subcommand: [lambda {params} {body}]
+(subcommand
+  (bare_word) @keyword
+  (#eq? @keyword "lambda")
+  .
+  (braced_block
+    (command
+      (bare_word) @variable.parameter)))
