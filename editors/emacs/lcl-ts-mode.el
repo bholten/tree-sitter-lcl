@@ -192,6 +192,27 @@
      (dict_literal ["#{" "}"] @font-lock-bracket-face)))
   "Tree-sitter font-lock rules for Lcl.")
 
+(defun lcl-ts-mode--first-arg (parent)
+  "Return the node that continuation lines inside PARENT align with.
+For a command or [subcommand] that is its first argument; for a list or
+dict literal its first element.  Nil when there is none."
+  (pcase (treesit-node-type parent)
+    ((or "command" "subcommand") (treesit-node-child-by-field-name parent "arg"))
+    ((or "list_literal" "dict_literal") (treesit-node-child parent 0 t))))
+
+(defun lcl-ts-mode--align-with-first-arg-p (_node parent _bol)
+  "Non-nil when PARENT has an argument on the same line as its opener.
+Clojure-style: `[-> x' followed by continuation lines aligns them
+under `x'; `[list' alone on its line falls back to a plain offset."
+  (let ((arg (lcl-ts-mode--first-arg parent)))
+    (and arg
+         (= (line-number-at-pos (treesit-node-start arg))
+            (line-number-at-pos (treesit-node-start parent))))))
+
+(defun lcl-ts-mode--first-arg-anchor (_node parent _bol)
+  "Anchor: the start of PARENT's first argument."
+  (treesit-node-start (lcl-ts-mode--first-arg parent)))
+
 (defvar lcl-ts-mode--indent-rules
   `((lcl
      ;; Closing delimiters align with the line that opened them
@@ -207,14 +228,19 @@
      ;; Inside braced blocks: indent from parent
      ((parent-is "braced_block") parent-bol ,lcl-ts-mode-indent-offset)
 
-     ;; Inside subcommands (multiline [...])
-     ((parent-is "subcommand") parent-bol ,lcl-ts-mode-indent-offset)
-
-     ;; Inside list literals (multiline (...))
-     ((parent-is "list_literal") parent-bol ,lcl-ts-mode-indent-offset)
-
-     ;; Inside dict literals (multiline #{...})
-     ((parent-is "dict_literal") parent-bol ,lcl-ts-mode-indent-offset)
+     ;; Continuation arguments of [subcommands], (lists), #{dicts} and
+     ;; backslash-continued commands align with the first argument when
+     ;; it shares the opener's line (Clojure style):
+     ;;
+     ;;   puts [-> [List::range 0 10]
+     ;;            {List::map [lambda {x} { * $x 3 }]}]
+     ;;
+     ;; otherwise they take one indent step from the opener's line.
+     ((and (parent-is "\\`\\(?:subcommand\\|list_literal\\|dict_literal\\|command\\)\\'")
+           lcl-ts-mode--align-with-first-arg-p)
+      lcl-ts-mode--first-arg-anchor 0)
+     ((parent-is "\\`\\(?:subcommand\\|list_literal\\|dict_literal\\|command\\)\\'")
+      parent-bol ,lcl-ts-mode-indent-offset)
 
      ;; Commands at top level or continuation
      ((parent-is "source_file") column-0 0)
@@ -376,10 +402,12 @@ Features:
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.lcl\\'" . lcl-ts-mode))
 
-;; Register the grammar source for easy installation
+;; Register the grammar source for easy installation.  Autoloads run
+;; before `treesit' is loaded, so defer until it is.
 ;;;###autoload
-(add-to-list 'treesit-language-source-alist
-             '(lcl "https://github.com/bholten/tree-sitter-lcl"))
+(with-eval-after-load 'treesit
+  (add-to-list 'treesit-language-source-alist
+               '(lcl "https://github.com/bholten/tree-sitter-lcl")))
 
 (provide 'lcl-ts-mode)
 ;;; lcl-ts-mode.el ends here
