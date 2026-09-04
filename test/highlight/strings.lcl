@@ -1,0 +1,32 @@
+puts "Hello, $name! total: [+ 1 2] cost: $5 \n"
+;;   ^ string
+;;           ^ variable
+;;                         ^ punctuation.bracket
+;;                          ^ operator
+;;                            ^ number
+;;                                       ^ string
+;;                                          ^ string.escape
+
+let shell {echo "unterminated}
+;;        ^ string
+Test::eq $err {unmatched '['}
+;;            ^ string
+
+apply $f @$args ,$x ,,@$y
+;;       ^ punctuation.special
+;;        ^ variable
+;;              ^ punctuation.special
+;;                  ^ punctuation.special
+
+;;; doc comment
+;; <- comment.documentation
+;; plain comment
+;; <- comment
+
+let d #{name "Alice" age 30}
+;;    ^ punctuation.bracket
+;;           ^ string
+;;                       ^ number
+let l (a b c)
+;;    ^ punctuation.bracket
+puts hello\ world $1 007

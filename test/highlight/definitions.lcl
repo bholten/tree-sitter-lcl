@@ -1,21 +1,69 @@
+;; Assertions cover only the subset that is stable in the tree-sitter
+;; CLI, which keeps a single match per contested node (see CLAUDE.md).
+;; nvim and Emacs additionally color the defined proc name and every
+;; parameter.
+
 proc greet {name} {
-;; <- keyword
+;; <- keyword.function
 ;;          ^ variable.parameter
     return "Hello, $name!"
-    ;; <- keyword
+;;  ^ keyword.return
+;;                 ^ variable
 }
 
 proc noargs {} { puts hi }
 ;;   ^ function
+;;               ^ function.builtin
+
+proc add-one {n (m 0) *rest} { + $n 1 }
+;;                    ^ variable.parameter
 
 macro twice {body} { puts $body }
-;; <- keyword
+;; <- keyword.function
 ;;           ^ variable.parameter
 
 let inc [lambda {x} {+ $x 1}]
-;;       ^ keyword
+;;       ^ keyword.function
 ;;               ^ variable.parameter
+;;                   ^ operator
+
+let max-len 42
+;; <- keyword
+;;  ^ variable
+;;          ^ number
+var counter 0
+;;  ^ variable
+set! counter [+ $counter ${max-len}]
+;; <- keyword
+;;   ^ variable
+;;                       ^ variable
+
+namespace geom {
+;; <- keyword
+;;        ^ module
+    let pi 3.14159
+;;         ^ number
+}
+
+import geom pi
+;; <- keyword.import
+;;     ^ module
 
 puts [greet "World"]
 ;; <- function.builtin
-;;     ^ function
+;;    ^ function
+
+geom::double 21
+;; <- function
+List::push $lst ::odd?
+;; <- function
+;;              ^ function
+
+foreach item (a b c) { if [== $item b] { break } else { continue } }
+;; <- keyword.repeat
+;;      ^ variable
+;;                     ^ keyword.conditional
+;;                         ^ operator
+;;                                       ^ keyword.repeat
+;;                                               ^ keyword.conditional
+;;                                                      ^ keyword.repeat

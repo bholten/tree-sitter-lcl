@@ -1,0 +1,110 @@
+================================================================================
+Expansion of a variable
+================================================================================
+
+puts @$args
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (expansion
+      (variable))))
+
+================================================================================
+Expansion of other words
+================================================================================
+
+apply $f @[list 1 2] @(1 2) @${a::b}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (variable)
+    (expansion
+      (subcommand
+        (bare_word)
+        (number)
+        (number)))
+    (expansion
+      (list_literal
+        (number)
+        (number)))
+    (expansion
+      (variable))))
+
+================================================================================
+Unquote forms
+================================================================================
+
+quasiquote { * 2 ,$x ,[cmd] ,{lit} ,@$rest \, }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)
+        (number)
+        (unquote
+          (variable))
+        (unquote
+          (subcommand
+            (bare_word)))
+        (unquote
+          (braced_block
+            (command
+              (bare_word))))
+        (unquote
+          (expansion
+            (variable)))
+        (bare_word)))))
+
+================================================================================
+Nested unquote
+================================================================================
+
+quasiquote { + ,$x ,,$amount }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)
+        (unquote
+          (variable))
+        (unquote
+          (variable))))))
+
+================================================================================
+Macro definition
+================================================================================
+
+macro twice {x} { quasiquote { * 2 ,$x } }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)))
+    (braced_block
+      (command
+        (bare_word)
+        (braced_block
+          (command
+            (bare_word)
+            (number)
+            (unquote
+              (variable))))))))

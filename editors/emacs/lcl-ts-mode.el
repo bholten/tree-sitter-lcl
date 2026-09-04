@@ -1,11 +1,11 @@
 ;;; lcl-ts-mode.el --- Major mode for Lcl using tree-sitter -*- lexical-binding: t -*-
 
-;; Copyright (C) 2024 Brennan Holten
+;; Copyright (C) 2024-2026 Brennan Holten
 ;; Author: Brennan Holten <bholten@protonmail.ch>
-;; Version: 0.1.0
+;; Version: 0.2.0
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: languages, lcl, tree-sitter
-;; URL: https://github.com/mazzilabs/lcl
+;; URL: https://github.com/bholten/tree-sitter-lcl
 
 ;;; Commentary:
 
@@ -18,7 +18,7 @@
 ;;
 ;; Installation of grammar:
 ;;   (add-to-list 'treesit-language-source-alist
-;;                '(lcl "https://github.com/mazzilabs/lcl" "master" "src"))
+;;                '(lcl "https://github.com/bholten/tree-sitter-lcl"))
 ;;   (treesit-install-language-grammar 'lcl)
 ;;
 ;; Usage:
@@ -51,103 +51,145 @@
 ;; Level 3: definitions, functions, variables
 ;; Level 4: operators, numbers, brackets
 
+(defvar lcl-ts-mode--keywords
+  '("let" "var" "set!" "namespace" "catch" "isolate"
+    "eval" "eval_at" "subst" "quasiquote" "macroexpand"
+    "proc" "lambda" "macro" "return"
+    "if" "else" "cond" "case"
+    "while" "for" "foreach" "repeat" "break" "continue"
+    "import" "load" "require"
+    "and" "or" "not")
+  "Special forms highlighted as keywords.")
+
+(defvar lcl-ts-mode--builtins
+  '("puts" "list" "dict" "len" "get" "put" "del" "put!" "del!"
+    "has?" "empty?" "ref" "repr" "type" "apply" "arity" "getvar" "gensym"
+    "error" "exit" "assert" "assert_eq" "assert_neq"
+    "int" "float" "int?" "float?" "number?" "string?" "list?" "dict?"
+    "proc?" "cell?" "opaque?" "same?" "not-same?"
+    "binding-cell" "same-binding?")
+  "Core C procs highlighted as builtins.")
+
+(defvar lcl-ts-mode--operators
+  '("+" "-" "*" "/" "%" "==" "!=" "<" ">" "<=" ">=" "->" "->>")
+  "Prefix operators.")
+
+(defun lcl-ts-mode--words-regexp (words)
+  "Return an anchored regexp matching exactly one of WORDS."
+  (concat "\\`" (regexp-opt words) "\\'"))
+
 (defvar lcl-ts-mode--font-lock-rules
   (treesit-font-lock-rules
-   :language 'lcl
-   :feature 'comment
-   '((comment) @font-lock-comment-face)
-
-   :language 'lcl
-   :feature 'string
-   '((quoted_string) @font-lock-string-face)
-
    ;; NOTE: with the default :override nil, EARLIER rules win in Emacs
    ;; (the reverse of highlights.scm's convention), so definitions come
-   ;; first and the generic function rule comes last.
+   ;; first and the generic function rule comes last.  Only leaf nodes
+   ;; are captured, so string/variable/subcommand nesting never fights.
 
-   ;; proc/macro/lambda: defined name and parameters.  The @_def/@_lambda
-   ;; helper captures are not faces, so Emacs ignores them; they only feed
-   ;; the :match/:equal predicates.
+   ;; proc/macro/lambda: defined name and parameters; let/var/set!
+   ;; and foreach bound names; namespace/import names.  The @_def
+   ;; helper captures are not faces, so Emacs ignores them; they only
+   ;; feed the :match/:equal predicates.
    :language 'lcl
    :feature 'definition
    '(((command
        name: (bare_word) @_def
        :anchor
        arg: (bare_word) @font-lock-function-name-face)
-      (:match "^\\(proc\\|macro\\)$" @_def))
+      (:match "\\`\\(?:proc\\|macro\\)\\'" @_def))
      ((command
        name: (bare_word) @_def
        :anchor
        arg: (bare_word)
        :anchor
        arg: (braced_block
-             (command (bare_word) @font-lock-variable-name-face)))
-      (:match "^\\(proc\\|macro\\)$" @_def))
+             (command
+              [(bare_word) @font-lock-variable-name-face
+               (list_literal :anchor (bare_word) @font-lock-variable-name-face)])))
+      (:match "\\`\\(?:proc\\|macro\\)\\'" @_def))
      ((command
        name: (bare_word) @_lambda
        :anchor
        arg: (braced_block
-             (command (bare_word) @font-lock-variable-name-face)))
+             (command
+              [(bare_word) @font-lock-variable-name-face
+               (list_literal :anchor (bare_word) @font-lock-variable-name-face)])))
       (:equal "lambda" @_lambda))
      ((subcommand
-       (bare_word) @_lambda
+       name: (bare_word) @_lambda
        :anchor
-       (braced_block
-        (command (bare_word) @font-lock-variable-name-face)))
-      (:equal "lambda" @_lambda)))
+       arg: (braced_block
+             (command
+              [(bare_word) @font-lock-variable-name-face
+               (list_literal :anchor (bare_word) @font-lock-variable-name-face)])))
+      (:equal "lambda" @_lambda))
+     ((command
+       name: (bare_word) @_bind
+       :anchor
+       arg: (bare_word) @font-lock-variable-name-face)
+      (:match "\\`\\(?:let\\|var\\|set!\\|foreach\\)\\'" @_bind))
+     ((command
+       name: (bare_word) @_ns
+       :anchor
+       arg: (bare_word) @font-lock-type-face)
+      (:match "\\`\\(?:namespace\\|import\\)\\'" @_ns)))
 
    :language 'lcl
    :feature 'keyword
-   '(((bare_word) @font-lock-keyword-face
-      (:match "^\\(proc\\|macro\\|lambda\\|return\\|let\\|var\\|set!\\|if\\|else\\|cond\\|case\\|while\\|for\\|foreach\\|break\\|continue\\|namespace\\|load\\|eval\\|subst\\|quasiquote\\|catch\\|error\\)$"
+   `(((bare_word) @font-lock-keyword-face
+      (:match ,(lcl-ts-mode--words-regexp lcl-ts-mode--keywords)
               @font-lock-keyword-face)))
 
    :language 'lcl
    :feature 'builtin
-   '(((bare_word) @font-lock-builtin-face
-      (:match "^\\(puts\\|print\\|list\\|dict\\|len\\|get\\|put\\|del\\|has\\?\\|ref\\|cell\\?\\|same\\?\\|same-binding\\?\\|int\\|float\\|int\\?\\|float\\?\\|string\\?\\|list\\?\\|dict\\?\\|proc\\?\\|apply\\|arity\\)$"
+   `(((bare_word) @font-lock-builtin-face
+      (:match ,(lcl-ts-mode--words-regexp lcl-ts-mode--builtins)
               @font-lock-builtin-face)))
 
    :language 'lcl
    :feature 'number
-   '(((bare_word) @font-lock-number-face
-      (:match "^-?[0-9]+\\(\\.[0-9]+\\)?$" @font-lock-number-face)))
+   '((number) @font-lock-number-face)
 
    :language 'lcl
    :feature 'operator
-   '(((bare_word) @font-lock-operator-face
-      (:match "^\\(\\+\\|-\\|\\*\\|/\\|%\\|==\\|!=\\|<\\|>\\|<=\\|>=\\|->\\|->>\\|!\\|&&\\|||\\|&\\||\\|\\^\\|~\\)$"
+   `(((bare_word) @font-lock-operator-face
+      (:match ,(lcl-ts-mode--words-regexp lcl-ts-mode--operators)
               @font-lock-operator-face)))
-
-   :language 'lcl
-   :feature 'constant
-   '(((bare_word) @font-lock-constant-face
-      (:match "^\\(true\\|false\\)$" @font-lock-constant-face)))
 
    :language 'lcl
    :feature 'function
    '((command name: (bare_word) @font-lock-function-call-face)
      ;; First word inside [...] is a command name too
-     (subcommand :anchor (bare_word) @font-lock-function-call-face)
-     ;; Namespace-qualified functions like Test::suite
+     (subcommand name: (bare_word) @font-lock-function-call-face)
+     ;; Qualified names anywhere: List::push, geom::double, ::odd?
      ((bare_word) @font-lock-function-call-face
-      (:match "^[A-Z][A-Za-z0-9_]*::" @font-lock-function-call-face)))
+      (:match "\\`\\(?:::[A-Za-z_]\\|[A-Za-z_][A-Za-z0-9_?!-]*::\\)"
+              @font-lock-function-call-face)))
 
    :language 'lcl
    :feature 'variable
    '((variable) @font-lock-variable-use-face
-     (expansion) @font-lock-variable-use-face)
+     (expansion "@" @font-lock-misc-punctuation-face)
+     (unquote ["," ",,"] @font-lock-misc-punctuation-face))
+
+   :language 'lcl
+   :feature 'comment
+   '(((comment) @font-lock-doc-face
+      (:match "\\`;;;" @font-lock-doc-face))
+     (comment) @font-lock-comment-face)
+
+   :language 'lcl
+   :feature 'string
+   '((quoted_string "\"" @font-lock-string-face)
+     (string_content) @font-lock-string-face
+     (escape_sequence) @font-lock-escape-face
+     (braced_literal) @font-lock-string-face)
 
    :language 'lcl
    :feature 'bracket
-   '((braced_block "{" @font-lock-bracket-face)
-     (braced_block "}" @font-lock-bracket-face)
-     (subcommand "[" @font-lock-bracket-face)
-     (subcommand "]" @font-lock-bracket-face)
-     (list_literal "(" @font-lock-bracket-face)
-     (list_literal ")" @font-lock-bracket-face)
-     (dict_literal "#{" @font-lock-bracket-face)
-     (dict_literal "}" @font-lock-bracket-face)))
+   '((braced_block ["{" "}"] @font-lock-bracket-face)
+     (subcommand ["[" "]"] @font-lock-bracket-face)
+     (list_literal ["(" ")"] @font-lock-bracket-face)
+     (dict_literal ["#{" "}"] @font-lock-bracket-face)))
   "Tree-sitter font-lock rules for Lcl.")
 
 (defvar lcl-ts-mode--indent-rules
@@ -156,6 +198,11 @@
      ((node-is "}") parent-bol 0)
      ((node-is "]") parent-bol 0)
      ((node-is ")") parent-bol 0)
+
+     ;; Never re-indent the inside of a multi-line string or an opaque
+     ;; brace literal: the text is data
+     ((parent-is "quoted_string") no-indent 0)
+     ((node-is "braced_literal") no-indent 0)
 
      ;; Inside braced blocks: indent from parent
      ((parent-is "braced_block") parent-bol ,lcl-ts-mode-indent-offset)
@@ -228,7 +275,7 @@ When inserting newline after {, auto-indent and position cursor."
     (modify-syntax-entry ?\; ". 12" table)
     (modify-syntax-entry ?\n ">" table)
     ;; Identifier extras: predicates (empty?), mutators (set!),
-    ;; kebab-case (same-binding?), namespace paths (a::b)
+    ;; kebab-case (max-len), namespace paths (a::b)
     (modify-syntax-entry ?\? "_" table)
     (modify-syntax-entry ?! "_" table)
     (modify-syntax-entry ?- "_" table)
@@ -240,10 +287,23 @@ comment/string detection, M-;, electric-pair inhibition) understand
 Lcl's ;; comments.")
 
 (defun lcl-ts-mode--defun-p (node)
-  "Return non-nil if NODE is a command defining a proc or macro."
+  "Return non-nil if NODE is a command defining a proc, macro or namespace."
   (let ((name (treesit-node-child-by-field-name node "name")))
     (and name
-         (member (treesit-node-text name t) '("proc" "macro")))))
+         (member (treesit-node-text name t) '("proc" "macro" "namespace")))))
+
+(defun lcl-ts-mode--defun-name (node)
+  "Return the defined name of definition command NODE, or nil."
+  (when (lcl-ts-mode--defun-p node)
+    (let ((args (treesit-node-children node t)))
+      (when (> (length args) 1)
+        (treesit-node-text (nth 1 args) t)))))
+
+(defun lcl-ts-mode--imenu-p (kind)
+  "Return a predicate for imenu entries whose keyword is KIND."
+  (lambda (node)
+    (let ((name (treesit-node-child-by-field-name node "name")))
+      (and name (equal (treesit-node-text name t) kind)))))
 
 ;;;###autoload
 (define-derived-mode lcl-ts-mode prog-mode "Lcl"
@@ -275,7 +335,7 @@ Features:
               '((comment string)           ; Level 1
                 (keyword builtin)          ; Level 2
                 (definition function variable) ; Level 3
-                (number operator constant bracket))) ; Level 4
+                (number operator bracket))) ; Level 4
 
   ;; Indentation
   (setq-local treesit-simple-indent-rules lcl-ts-mode--indent-rules)
@@ -296,21 +356,19 @@ Features:
   ;; Post-insert hook for smart newline handling
   (add-hook 'post-self-insert-hook #'lcl-ts-mode--post-self-insert nil t)
 
-  ;; Navigation - only proc/macro definitions count as defuns
+  ;; Navigation - proc/macro/namespace definitions count as defuns
   (setq-local treesit-defun-type-regexp
               (cons (rx bos "command" eos) #'lcl-ts-mode--defun-p))
+  (setq-local treesit-defun-name-function #'lcl-ts-mode--defun-name)
 
-  ;; Simple imenu support for proc definitions
+  ;; imenu: procs, macros and namespaces
   (setq-local treesit-simple-imenu-settings
-              '(("Proc/Macro" "\\`command\\'" nil
-                 (lambda (node)
-                   (let ((name-node (treesit-node-child-by-field-name node "name")))
-                     (when (and name-node
-                                (member (treesit-node-text name-node) '("proc" "macro")))
-                       ;; Return the second child (proc/macro name)
-                       (let ((proc-name (treesit-node-child node 1)))
-                         (when proc-name
-                           (treesit-node-text proc-name)))))))))
+              `(("Proc" "\\`command\\'" ,(lcl-ts-mode--imenu-p "proc")
+                 lcl-ts-mode--defun-name)
+                ("Macro" "\\`command\\'" ,(lcl-ts-mode--imenu-p "macro")
+                 lcl-ts-mode--defun-name)
+                ("Namespace" "\\`command\\'" ,(lcl-ts-mode--imenu-p "namespace")
+                 lcl-ts-mode--defun-name)))
 
   ;; Enable tree-sitter features
   (treesit-major-mode-setup))
@@ -321,7 +379,7 @@ Features:
 ;; Register the grammar source for easy installation
 ;;;###autoload
 (add-to-list 'treesit-language-source-alist
-             '(lcl "https://github.com/mazzilabs/lcl" "master" "src"))
+             '(lcl "https://github.com/bholten/tree-sitter-lcl"))
 
 (provide 'lcl-ts-mode)
 ;;; lcl-ts-mode.el ends here

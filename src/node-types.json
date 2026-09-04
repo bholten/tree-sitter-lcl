@@ -31,6 +31,10 @@
             "named": true
           },
           {
+            "type": "braced_literal",
+            "named": true
+          },
+          {
             "type": "dict_literal",
             "named": true
           },
@@ -43,11 +47,19 @@
             "named": true
           },
           {
+            "type": "number",
+            "named": true
+          },
+          {
             "type": "quoted_string",
             "named": true
           },
           {
             "type": "subcommand",
+            "named": true
+          },
+          {
+            "type": "unquote",
             "named": true
           },
           {
@@ -69,6 +81,10 @@
             "named": true
           },
           {
+            "type": "braced_literal",
+            "named": true
+          },
+          {
             "type": "dict_literal",
             "named": true
           },
@@ -81,11 +97,19 @@
             "named": true
           },
           {
+            "type": "number",
+            "named": true
+          },
+          {
             "type": "quoted_string",
             "named": true
           },
           {
             "type": "subcommand",
+            "named": true
+          },
+          {
+            "type": "unquote",
             "named": true
           },
           {
@@ -113,6 +137,10 @@
           "named": true
         },
         {
+          "type": "braced_literal",
+          "named": true
+        },
+        {
           "type": "dict_literal",
           "named": true
         },
@@ -122,6 +150,61 @@
         },
         {
           "type": "list_literal",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        },
+        {
+          "type": "subcommand",
+          "named": true
+        },
+        {
+          "type": "unquote",
+          "named": true
+        },
+        {
+          "type": "variable",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "expansion",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "bare_word",
+          "named": true
+        },
+        {
+          "type": "braced_block",
+          "named": true
+        },
+        {
+          "type": "braced_literal",
+          "named": true
+        },
+        {
+          "type": "dict_literal",
+          "named": true
+        },
+        {
+          "type": "list_literal",
+          "named": true
+        },
+        {
+          "type": "number",
           "named": true
         },
         {
@@ -156,6 +239,10 @@
           "named": true
         },
         {
+          "type": "braced_literal",
+          "named": true
+        },
+        {
           "type": "dict_literal",
           "named": true
         },
@@ -168,7 +255,42 @@
           "named": true
         },
         {
+          "type": "number",
+          "named": true
+        },
+        {
           "type": "quoted_string",
+          "named": true
+        },
+        {
+          "type": "subcommand",
+          "named": true
+        },
+        {
+          "type": "unquote",
+          "named": true
+        },
+        {
+          "type": "variable",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "quoted_string",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "escape_sequence",
+          "named": true
+        },
+        {
+          "type": "string_content",
           "named": true
         },
         {
@@ -201,10 +323,116 @@
   {
     "type": "subcommand",
     "named": true,
+    "fields": {
+      "arg": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "bare_word",
+            "named": true
+          },
+          {
+            "type": "braced_block",
+            "named": true
+          },
+          {
+            "type": "braced_literal",
+            "named": true
+          },
+          {
+            "type": "dict_literal",
+            "named": true
+          },
+          {
+            "type": "expansion",
+            "named": true
+          },
+          {
+            "type": "list_literal",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "quoted_string",
+            "named": true
+          },
+          {
+            "type": "subcommand",
+            "named": true
+          },
+          {
+            "type": "unquote",
+            "named": true
+          },
+          {
+            "type": "variable",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "bare_word",
+            "named": true
+          },
+          {
+            "type": "braced_block",
+            "named": true
+          },
+          {
+            "type": "braced_literal",
+            "named": true
+          },
+          {
+            "type": "dict_literal",
+            "named": true
+          },
+          {
+            "type": "expansion",
+            "named": true
+          },
+          {
+            "type": "list_literal",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "quoted_string",
+            "named": true
+          },
+          {
+            "type": "subcommand",
+            "named": true
+          },
+          {
+            "type": "unquote",
+            "named": true
+          },
+          {
+            "type": "variable",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "unquote",
+    "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
-      "required": false,
+      "multiple": false,
+      "required": true,
       "types": [
         {
           "type": "bare_word",
@@ -212,6 +440,10 @@
         },
         {
           "type": "braced_block",
+          "named": true
+        },
+        {
+          "type": "braced_literal",
           "named": true
         },
         {
@@ -227,6 +459,10 @@
           "named": true
         },
         {
+          "type": "number",
+          "named": true
+        },
+        {
           "type": "quoted_string",
           "named": true
         },
@@ -235,11 +471,23 @@
           "named": true
         },
         {
+          "type": "unquote",
+          "named": true
+        },
+        {
           "type": "variable",
           "named": true
         }
       ]
     }
+  },
+  {
+    "type": "\n",
+    "named": false
+  },
+  {
+    "type": "\"",
+    "named": false
   },
   {
     "type": "#{",
@@ -254,7 +502,19 @@
     "named": false
   },
   {
+    "type": ",",
+    "named": false
+  },
+  {
+    "type": ",,",
+    "named": false
+  },
+  {
     "type": ";",
+    "named": false
+  },
+  {
+    "type": "@",
     "named": false
   },
   {
@@ -270,11 +530,15 @@
     "named": true
   },
   {
+    "type": "braced_literal",
+    "named": true
+  },
+  {
     "type": "comment",
     "named": true
   },
   {
-    "type": "expansion",
+    "type": "escape_sequence",
     "named": true
   },
   {
@@ -282,7 +546,11 @@
     "named": true
   },
   {
-    "type": "quoted_string",
+    "type": "number",
+    "named": true
+  },
+  {
+    "type": "string_content",
     "named": true
   },
   {

@@ -1,0 +1,234 @@
+================================================================================
+Empty braces
+================================================================================
+
+proc noargs {} { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block)
+    (braced_block)))
+
+================================================================================
+Braced block with statements
+================================================================================
+
+proc foo {x} {
+    let y [+ $x 1]
+    return $y
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)))
+    (braced_block
+      (command
+        (bare_word)
+        (bare_word)
+        (subcommand
+          (bare_word)
+          (variable)
+          (number)))
+      (command
+        (bare_word)
+        (variable)))))
+
+================================================================================
+Nested braces
+================================================================================
+
+proc foo {x} { if $x { yes } }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)))
+    (braced_block
+      (command
+        (bare_word)
+        (variable)
+        (braced_block
+          (command
+            (bare_word)))))))
+
+================================================================================
+Data in braces parses as commands
+================================================================================
+
+let x {hello world}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)
+        (bare_word)))))
+
+================================================================================
+Brace literal with unbalanced bracket
+================================================================================
+
+let x {oops [unclosed}
+Test::eq $err {unmatched '['}
+let c {]}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_literal))
+  (command
+    (bare_word)
+    (variable)
+    (braced_literal))
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_literal)))
+
+================================================================================
+Brace literal with unbalanced quote
+================================================================================
+
+let x {"unterminated}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_literal)))
+
+================================================================================
+Brace literal with bad substitution
+================================================================================
+
+let x {${...} contents}
+let y {$foo::bar}
+let z {@}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_literal))
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_literal))
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_literal)))
+
+================================================================================
+Regex and shell text in braces
+================================================================================
+
+Regex::find {([a-z]+):([0-9]+)} $text
+let cmd {awk '{print $1}' data.txt}
+let r {^h.llo$}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (braced_block
+      (command
+        (list_literal
+          (subcommand
+            (bare_word))
+          (bare_word))
+        (bare_word)
+        (list_literal
+          (subcommand
+            (bare_word))
+          (bare_word))))
+    (variable))
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)
+        (bare_word)
+        (braced_block
+          (command
+            (bare_word)
+            (bare_word)))
+        (bare_word)
+        (bare_word))))
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)))))
+
+================================================================================
+Nested literal inside a block
+================================================================================
+
+proc f {} {
+    Test::eq $err {unmatched '['}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block)
+    (braced_block
+      (command
+        (bare_word)
+        (variable)
+        (braced_literal)))))
+
+================================================================================
+Unclosed brace at end of file
+================================================================================
+
+proc broken {x} {
+    puts $x
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (bare_word)
+    (bare_word)
+    (braced_block
+      (command
+        (bare_word)))
+    (braced_block
+      (command
+        (bare_word)
+        (variable))
+      (MISSING "}"))))
